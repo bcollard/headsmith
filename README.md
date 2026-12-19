@@ -146,9 +146,13 @@ Two behaviours worth knowing:
   URL before its rules apply, so a production token cannot be attached to every
   request your browser makes. Overridable per profile, never globally.
 
+## Install
+
+From the [Chrome Web Store](https://chromewebstore.google.com/detail/acjmkbpdainlkgfhfnibphbcolpjabbo).
+
 ## Try it locally
 
-Not yet published, so run it from source:
+To run it from source:
 
 ```bash
 npm ci

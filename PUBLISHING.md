@@ -261,6 +261,9 @@ in the dashboard, submit. The version in `manifest.json` comes from
 
 ## After it is published
 
+Published: extension ID `acjmkbpdainlkgfhfnibphbcolpjabbo`,
+<https://chromewebstore.google.com/detail/acjmkbpdainlkgfhfnibphbcolpjabbo>. The README and the project site link to it.
+
 The extension gets a permanent ID and a store URL. Two things to do once:
 
 1. Put the store link in `README.md`, replacing the "Not yet published" note in
