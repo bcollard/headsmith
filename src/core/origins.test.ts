@@ -172,6 +172,34 @@ describe('isCovered', () => {
     ).toBe(false);
   });
 
+  it('accepts a grant on a parent domain', () => {
+    const need = { origins: ['*://*.keycloak.kong.runlocal.dev/*'], needsAllUrls: false };
+    expect(isCovered(need, ['*://*.runlocal.dev/*'])).toBe(true);
+    expect(isCovered(need, ['https://*.runlocal.dev/*'])).toBe(false);
+  });
+
+  it('does not treat a suffix match as a parent domain', () => {
+    expect(
+      isCovered({ origins: ['*://*.evilrunlocal.dev/*'], needsAllUrls: false }, [
+        '*://*.runlocal.dev/*',
+      ]),
+    ).toBe(false);
+  });
+
+  it('does not let a subdomain grant cover its parent', () => {
+    expect(
+      isCovered({ origins: ['*://*.runlocal.dev/*'], needsAllUrls: false }, [
+        '*://*.kong.runlocal.dev/*',
+      ]),
+    ).toBe(false);
+  });
+
+  it('does not let a bare host cover its subdomains', () => {
+    expect(
+      isCovered({ origins: ['*://*.api.a.com/*'], needsAllUrls: false }, ['*://a.com/*']),
+    ).toBe(false);
+  });
+
   it('treats needing nothing as covered', () => {
     expect(isCovered({ origins: [], needsAllUrls: false }, [])).toBe(true);
   });
@@ -199,6 +227,15 @@ describe('permissionGaps', () => {
       profile({ id: 'p1', match: match({ domains: ['api.example.com'] }) }),
     ]);
     expect(permissionGaps(config, ['*://*.api.example.com/*'])).toEqual([]);
+  });
+
+  it('reports nothing when a parent domain is granted for another profile', () => {
+    /* The case that put "waiting on your permission" above a Scope tab saying
+       access was granted: Chrome never lists the narrower pattern. */
+    const config = configWith([
+      profile({ id: 'p1', match: match({ domains: ['keycloak.kong.runlocal.dev'] }) }),
+    ]);
+    expect(permissionGaps(config, ['*://*.runlocal.dev/*'])).toEqual([]);
   });
 
   it('flags a credential profile distinctly, since it fails twice over', () => {

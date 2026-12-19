@@ -92,16 +92,54 @@ export function originsForConfig(config: Config): OriginNeed {
   return { origins: [...origins], needsAllUrls: false };
 }
 
+interface Pattern {
+  readonly scheme: string;
+  readonly host: string;
+  readonly path: string;
+}
+
+function parsePattern(pattern: string): Pattern | null {
+  const match = /^([^:]+):\/\/([^/]*)(\/.*)$/.exec(pattern.trim().toLowerCase());
+  return match ? { scheme: match[1]!, host: match[2]!, path: match[3]! } : null;
+}
+
+/* `*.d` covers `d` itself and every subdomain of it, which is how Chrome reads
+   it; a bare host covers only itself. */
+function hostCovers(granted: string, needed: string): boolean {
+  if (granted === '*') return true;
+  const bare = (host: string) => (host.startsWith('*.') ? host.slice(2) : host);
+  if (!granted.startsWith('*.')) return granted === needed;
+  const base = bare(granted);
+  const target = bare(needed);
+  return target === base || target.endsWith(`.${base}`);
+}
+
+function patternCovers(granted: string, needed: string): boolean {
+  if (granted === needed) return true;
+  const g = parsePattern(granted);
+  const n = parsePattern(needed);
+  if (!g || !n) return false;
+  const schemeOk =
+    g.scheme === n.scheme || (g.scheme === '*' && ['*', 'http', 'https'].includes(n.scheme));
+  const pathOk = g.path === '/*' || g.path === n.path;
+  return schemeOk && pathOk && hostCovers(g.host, n.host);
+}
+
 /* Whether a set of granted patterns covers what a profile needs.
  *
- * Deliberately a plain containment check rather than an attempt to reimplement
- * Chrome's match-pattern algebra. The one case worth understanding is broad
- * access, which really does cover everything; beyond that, the authority on
- * whether a permission is held is `chrome.permissions.contains`, and this is
- * only used to decide what to show. */
+ * This used to be a plain string containment check, on the grounds that
+ * `chrome.permissions.contains` is the authority and this only decides what to
+ * show. That produced a contradiction on screen: with `*.runlocal.dev` granted
+ * for one profile, a second profile scoped to `keycloak.kong.runlocal.dev` was
+ * reported as "waiting on your permission" by the worker while its own Scope
+ * tab, which asks Chrome, said access was granted. Chrome does not add a
+ * pattern to `getAll()` that an existing grant already subsumes, so the exact
+ * string never appears. Subdomain subsumption is therefore handled here; it is
+ * the only part of Chrome's pattern algebra the patterns from
+ * `originForDomain` can exercise. */
 export function isCovered(need: OriginNeed, granted: readonly string[]): boolean {
   if (granted.includes(ALL_URLS) || granted.includes('<all_urls>')) return true;
-  return need.origins.every((origin) => granted.includes(origin));
+  return need.origins.every((origin) => granted.some((g) => patternCovers(g, origin)));
 }
 
 export interface PermissionGap {
